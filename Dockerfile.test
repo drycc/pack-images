@@ -2,7 +2,7 @@ FROM debian:bookworm-slim
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
-       bats ca-certificates curl jq python3 shellcheck \
+       bats ca-certificates curl jq make python3 shellcheck \
   && rm -rf /var/lib/apt/lists/* \
   && case "$(dpkg --print-architecture)" in \
        amd64) yj_arch=amd64 ;; \

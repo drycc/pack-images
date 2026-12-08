@@ -12,6 +12,7 @@ BASE_IMAGE ?= ${DRYCC_REGISTRY}/drycc/base:${CODENAME}
 STACK_RUN_IMAGE = ${DRYCC_REGISTRY}/drycc/pack:${CODENAME}-${PLATFORM}-${ARCH}
 STACK_BUILD_IMAGE = ${DRYCC_REGISTRY}/drycc/pack:${CODENAME}-${PLATFORM}-${ARCH}-build
 BUILDPACKS_IMAGE = ${DRYCC_REGISTRY}/drycc/buildpacks:${CODENAME}-${PLATFORM}-${ARCH}
+LIFECYCLE_IMAGE = ${DRYCC_REGISTRY}/drycc/lifecycle:${CODENAME}-${PLATFORM}-${ARCH}
 
 SHELLCHECK_PREFIX := podman run --rm -v ${CURDIR}:/workdir -w /workdir ${DRYCC_REGISTRY}/drycc/go-dev shellcheck
 SHELL_SCRIPTS = $(shell find "buildpacks" -name '*.sh') $(shell find "rootfs" -name '*.sh') $(wildcard buildpacks/*/bin/*) $(wildcard _tests/*.sh) $(wildcard _scripts/*.sh) $(wildcard bin/*) $(wildcard tests/lib/*.bash) $(wildcard tests/stub/*)
@@ -31,6 +32,13 @@ pack:
 publish-pack: pack
 	@podman push ${STACK_RUN_IMAGE}
 	@podman push ${STACK_BUILD_IMAGE}
+
+lifecycle:
+	LIFECYCLE_VERSION=${LIFECYCLE_VERSION} ARCH=${ARCH} BASE_IMAGE=${BASE_IMAGE} LIFECYCLE_IMAGE=${LIFECYCLE_IMAGE} \
+		bash _scripts/build-lifecycle.sh
+
+publish-lifecycle: lifecycle
+	podman push ${LIFECYCLE_IMAGE}
 
 buildpack: versions
 	BUILDPACK_API=${BUILDPACK_API} STACK_ID=${STACK_ID} python3 _scripts/utils.py toml buildpacks/go/buildpack.tmpl buildpacks/go/buildpack.toml
@@ -74,3 +82,5 @@ test-e2e: test-e2e-harness
 
 test-e2e-extended: test-e2e-harness
 	E2E_PACK_FLAGS=-v PROFILE=extended _tests/e2e.sh
+
+.PHONY: lifecycle publish-lifecycle

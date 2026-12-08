@@ -84,6 +84,7 @@ Commit the archive/image builder and tests with `feat(lifecycle): add image buil
 
 **Files:**
 - Modify: `Makefile`
+- Modify: `Dockerfile.test` (add `make` for Make-target contract tests)
 - Create: `.woodpecker/build-linux-lifecycle.yml`
 - Create: `.woodpecker/manifest-lifecycle.yml`
 - Create: `.woodpecker/manifest-lifecycle.tmpl`
@@ -97,7 +98,7 @@ Commit the archive/image builder and tests with `feat(lifecycle): add image buil
 
 - [ ] **Step 1: Add failing Make/CI contract tests**
 
-Assert Make target wiring, both matrix platforms, both manifest entries, registry/codename substitution, and pipeline dependencies. Assert the README documents the new image and local build command.
+Assert Make target wiring, both matrix platforms, both manifest entries, registry/codename substitution, and pipeline dependencies. Update the README as human-facing documentation without adding a source-text-only test for it.
 
 - [ ] **Step 2: Run contract tests RED**
 

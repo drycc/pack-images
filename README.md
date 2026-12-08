@@ -10,10 +10,21 @@ with [Cloud Native Buildpacks'](https://buildpacks.io)
   compatible run image based on drycc/pack:$codename
 * [drycc/pack:$codename-build](https://registry.drycc.cc) - A CNB
   compatible build image based on drycc/pack:$codename-build
+* [drycc/lifecycle:$codename](https://registry.drycc.cc) - A multi-architecture
+  CNB lifecycle image based on drycc/base:$codename for untrusted pack builds
 
 ## Usage
 
 `pack build myapp --builder drycc/buildpacks:$codename`
+
+To build the native lifecycle image for the current host:
+
+```bash
+CODENAME=trixie DEV_REGISTRY=registry.drycc.cc make lifecycle
+```
+
+CI publishes linux/amd64 and linux/arm64 images plus the multi-architecture
+`drycc/lifecycle:$codename` manifest.
 
 ## System
 
