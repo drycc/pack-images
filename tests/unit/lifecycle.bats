@@ -11,6 +11,7 @@ setup() {
   export LIFECYCLE_IMAGE="registry.example.com/drycc/lifecycle:test-linux-amd64"
   export STUB_CURL_FIXTURE="${TEST_TMP_DIR}/lifecycle-fixture.tgz"
   export LIFECYCLE_CHECKSUMS="${TEST_TMP_DIR}/lifecycle.sha256"
+  export STUB_PODMAN_BEHAVIOR='if [ "${1:-}" = "info" ]; then printf "%s\n" "${STUB_PODMAN_ARCH:-amd64}"; fi'
 
   python3 - "${STUB_CURL_FIXTURE}" <<'PY'
 import io
@@ -46,6 +47,7 @@ teardown() {
 
   assert_file_contains "${STUB_LOG}" "curl -fsSL https://github.com/buildpacks/lifecycle/releases/download/v0.20.18-test/lifecycle-v0.20.18-test+linux.x86-64.tgz"
   assert_file_contains "${STUB_LOG}" "podman build"
+  assert_file_contains "${STUB_LOG}" "--pull=always"
   assert_file_contains "${STUB_LOG}" "LIFECYCLE_ARCHIVE=.tools/lifecycle/lifecycle-v0.20.18-test+linux.x86-64.tgz"
   assert_file_contains "${STUB_LOG}" "LIFECYCLE_VERSION=0.20.18-test"
   assert_file_contains "${STUB_LOG}" "DEV_REGISTRY=registry.example.com"
@@ -56,6 +58,7 @@ teardown() {
 
 @test "lifecycle image: arm64 uses the arm64 release asset" {
   export ARCH="arm64"
+  export STUB_PODMAN_ARCH="arm64"
   export LIFECYCLE_IMAGE="registry.example.com/drycc/lifecycle:test-linux-arm64"
   printf '%s  %s\n' "$(sha256sum "${STUB_CURL_FIXTURE}" | cut -d' ' -f1)" \
     "lifecycle-v0.20.18-test+linux.arm64.tgz" >"${LIFECYCLE_CHECKSUMS}"
@@ -86,7 +89,7 @@ teardown() {
   run bash "${REPO_ROOT}/_scripts/build-lifecycle.sh"
   [ "$status" -ne 0 ]
   [[ "$output" == *"checksum mismatch"* ]]
-  [ "$(grep -c '^podman ' "${STUB_LOG}" || true)" -eq 0 ]
+  [ "$(grep -c '^podman build ' "${STUB_LOG}" || true)" -eq 0 ]
 }
 
 @test "lifecycle image: DEV_REGISTRY is required" {
@@ -96,6 +99,16 @@ teardown() {
   [ "$status" -ne 0 ]
   [[ "$output" == *"DEV_REGISTRY must be set"* ]]
   [ "$(grep -c '^podman ' "${STUB_LOG}" || true)" -eq 0 ]
+}
+
+@test "lifecycle image: requested architecture must match the podman host" {
+  export ARCH="arm64"
+  export STUB_PODMAN_ARCH="amd64"
+  run bash "${REPO_ROOT}/_scripts/build-lifecycle.sh"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"native architecture mismatch: requested arm64, podman host amd64"* ]]
+  [ "$(grep -c '^curl ' "${STUB_LOG}" || true)" -eq 0 ]
+  [ "$(grep -c '^podman build ' "${STUB_LOG}" || true)" -eq 0 ]
 }
 
 @test "lifecycle image: unsupported architecture fails before download" {

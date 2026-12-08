@@ -15,6 +15,12 @@ case "${ARCH}" in
   *) echo "unsupported architecture: ${ARCH}" >&2; exit 2 ;;
 esac
 
+podman_arch="$(podman info --format '{{.Host.Arch}}')"
+if [[ "${podman_arch}" != "${ARCH}" ]]; then
+  echo "native architecture mismatch: requested ${ARCH}, podman host ${podman_arch}" >&2
+  exit 2
+fi
+
 release_version="${LIFECYCLE_VERSION#v}"
 asset="lifecycle-v${release_version}+linux.${asset_arch}.tgz"
 url="https://github.com/buildpacks/lifecycle/releases/download/v${release_version}/${asset}"
@@ -57,6 +63,7 @@ if [[ "${#metadata[@]}" -ne 3 ]]; then
 fi
 
 podman build -f "${REPO_ROOT}/Dockerfile.lifecycle" \
+  --pull=always \
   --build-arg "DEV_REGISTRY=${DEV_REGISTRY}" \
   --build-arg "CODENAME=${CODENAME}" \
   --build-arg "LIFECYCLE_ARCHIVE=.tools/lifecycle/${asset}" \

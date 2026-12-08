@@ -31,4 +31,5 @@ steps:
     - cron
 
 depends_on:
-- test-linux
+- name: test-linux
+  optional: true

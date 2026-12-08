@@ -16,7 +16,9 @@
 - Use the standard `/cnb` layout and `${DEV_REGISTRY}/drycc/base:${CODENAME}`; do not add `/opt/drycc` compatibility links.
 - Require injected `DEV_REGISTRY` and `CODENAME` without literal/default fallbacks; manifest templates use `{{registry}}` and receive `DRYCC_REGISTRY` from CI.
 - Preserve `io.buildpacks.lifecycle.version`, `io.buildpacks.lifecycle.apis`, and `io.buildpacks.builder.metadata` from release metadata.
-- Support linux/amd64 (`x86-64` release asset) and linux/arm64 (`arm64` release asset).
+- Support linux/amd64 (`x86-64` release asset) and linux/arm64 (`arm64` release asset); reject a Podman host/target mismatch before downloading.
+- Use `podman build --pull=always` so managed-base fixes are not hidden by a stale local tag.
+- Make the lifecycle pipeline's `test-linux` dependency optional so cron remains eligible when test-linux does not accept cron.
 - Do not change builder.toml, imagebuilder, buildpack runtime versions, or existing pack image behavior.
 - Keep the existing trusted e2e path and add untrusted lifecycle-image coverage.
 

@@ -10,7 +10,9 @@ Build and publish a Drycc-managed OCI lifecycle image for `pack build --lifecycl
 - Pin the official lifecycle release and verify architecture-specific SHA256 checksums before building.
 - Keep binaries out of Git; cached/downloaded artifacts live under the existing ignored `.tools/` directory.
 - Preserve lifecycle version/API metadata as OCI labels generated from the release's `lifecycle.toml`.
-- Build native linux/amd64 and linux/arm64 images and publish a multi-architecture `drycc/lifecycle:${CODENAME}` manifest.
+- Build native linux/amd64 and linux/arm64 images and publish a multi-architecture `drycc/lifecycle:${CODENAME}` manifest; fail when the requested architecture differs from the Podman host.
+- Pull the managed base image explicitly on every build so publication does not reuse a stale security-patched tag.
+- Keep test gating for push/tag/PR while allowing cron publication when the test pipeline is absent.
 - Exercise the image through a real untrusted `pack build` in the existing python e2e path while retaining trusted-creator coverage.
 
 ## Non-goals

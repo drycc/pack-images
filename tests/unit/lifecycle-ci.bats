@@ -47,7 +47,8 @@ teardown() {
   assert_file_contains "$file" "- linux/arm64"
   assert_file_contains "$file" "make publish-lifecycle"
   assert_file_contains "$file" "depends_on:"
-  assert_file_contains "$file" "- test-linux"
+  assert_file_contains "$file" "- name: test-linux"
+  assert_file_contains "$file" "optional: true"
 }
 
 @test "lifecycle ci: manifest maps both native images to their platforms" {
