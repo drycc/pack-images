@@ -11,6 +11,10 @@ plan_path=$2
 
 # 3. GET CONFIGURATION
 version=3.2
+default_file="$(dirname "$0")/../default-version"
+if [ -f "${default_file}" ]; then
+    version="$(cat "${default_file}")"
+fi
 if [[ -f .ruby-version ]]; then
     version=$(tr <.ruby-version -d '[:space:]')
 fi

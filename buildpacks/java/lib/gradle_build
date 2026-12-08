@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set -eo pipefail
 layers_dir=$1
 target_layer_dir=$2
 gradle_layer_dir="${layers_dir}/gradle"
@@ -6,11 +7,19 @@ mkdir -p "${gradle_layer_dir}"
 export GRADLE_USER_HOME="${gradle_layer_dir}"
 # gradle build
 echo "---> Building target with gradle"
-cp -rf "$(pwd)" /tmp/source \
-  && cd /tmp/source \
-  && ./gradlew clean build -x test --no-daemon \
-  && mv /tmp/source/build "${target_layer_dir}" \
-  && cd -
+cp -rf "$(pwd)" /tmp/source
+cd /tmp/source
+if [ -f gradlew ]; then
+  ./gradlew clean build -x test --no-daemon
+else
+  command -v gradle >/dev/null 2>&1 || {
+    echo "---> Error: no gradlew and no gradle available to build the app" >&2
+    exit 1
+  }
+  gradle clean build -x test --no-daemon
+fi
+mv /tmp/source/build "${target_layer_dir}"
+cd -
 
 cat >"${target_layer_dir}/profile.d/target.sh" <<EOL
 # only execute at runtime

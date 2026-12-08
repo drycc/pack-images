@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Stub for dpkg: logs the call.
+#   dpkg -e <deb> <dir>  writes STUB_DPKG_PREINST / STUB_DPKG_POSTINST scripts
+#   dpkg -x <deb> <dir>  materializes the space-separated STUB_DPKG_TREE paths
+#                        with STUB_DPKG_FILE_BODY content (default prefix=/usr/lib)
+set -eou pipefail
+name="$(basename "$0")"
+printf '%s %s\n' "${name}" "$*" >>"${STUB_LOG:?STUB_LOG is required}"
+action="${1:-}"
+dir="${3:-}"
+case "${action}" in
+  -e)
+    if [ -n "${STUB_DPKG_PREINST:-}" ]; then
+      printf '%s\n' "${STUB_DPKG_PREINST}" > "${dir}/preinst"
+      chmod +x "${dir}/preinst"
+    fi
+    if [ -n "${STUB_DPKG_POSTINST:-}" ]; then
+      printf '%s\n' "${STUB_DPKG_POSTINST}" > "${dir}/postinst"
+      chmod +x "${dir}/postinst"
+    fi
+    ;;
+  -x)
+    # shellcheck disable=SC2086
+    for f in ${STUB_DPKG_TREE:-}; do
+      mkdir -p "${dir}/$(dirname "${f}")"
+      printf '%s\n' "${STUB_DPKG_FILE_BODY:-prefix=/usr/lib}" > "${dir}/${f}"
+    done
+    ;;
+esac
+exit "${STUB_DPKG_EXIT:-0}"

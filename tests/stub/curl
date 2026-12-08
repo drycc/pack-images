@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Stub for curl: logs the call; for downloads with -o <file> writes
+# STUB_CURL_FIXTURE (file copy) or STUB_CURL_BODY (text) into <file>.
+# Handles both `curl -fsSL -o <file> <url>` and `curl -fsSL <url> -o <file>`.
+set -eou pipefail
+name="$(basename "$0")"
+printf '%s %s\n' "${name}" "$*" >>"${STUB_LOG:?STUB_LOG is required}"
+out=""
+prev=""
+for arg in "$@"; do
+  if [ "${prev}" = "-o" ]; then
+    out="${arg}"
+  fi
+  prev="${arg}"
+done
+if [ -n "${out}" ]; then
+  if [ -n "${STUB_CURL_FIXTURE:-}" ]; then
+    cp "${STUB_CURL_FIXTURE}" "${out}"
+  elif [ -n "${STUB_CURL_BODY:-}" ]; then
+    printf '%s\n' "${STUB_CURL_BODY}" > "${out}"
+  else
+    : > "${out}"
+  fi
+fi
+exit "${STUB_CURL_EXIT:-0}"

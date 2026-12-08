@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Stub for cargo: logs the call plus CARGO_HOME, and produces a fake
+# executable in $CARGO_TARGET_DIR/release the way a real build would.
+set -eou pipefail
+name="$(basename "$0")"
+printf '%s %s\n' "${name}" "$*" >>"${STUB_LOG:?STUB_LOG is required}"
+printf 'cargo CARGO_HOME=%s\n' "${CARGO_HOME:-}" >>"${STUB_LOG}"
+if [ -n "${CARGO_TARGET_DIR:-}" ]; then
+  mkdir -p "${CARGO_TARGET_DIR}/release"
+  printf '#!/bin/sh\necho e2e\n' > "${CARGO_TARGET_DIR}/release/e2e-bin"
+  chmod +x "${CARGO_TARGET_DIR}/release/e2e-bin"
+fi
+exit 0

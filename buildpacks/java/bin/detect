@@ -11,6 +11,10 @@ plan_path=$2
 
 # 3. GET CONFIGURATION
 version=17
+default_file="$(dirname "$0")/../default-version"
+if [ -f "${default_file}" ]; then
+    version="$(cat "${default_file}")"
+fi
 if [[ -f .java-version ]]; then
     version=$(tr <.java-version -d '[:space:]')
 fi

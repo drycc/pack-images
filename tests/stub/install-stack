@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Stub for install-stack: logs the call and pretends to download+extract the
+# stack into ${LAYERS_DIR}/${STACK_NAME}, recreating the directory structure
+# the real stack tarballs provide.
+set -eou pipefail
+name="$(basename "$0")"
+printf '%s %s\n' "${name}" "$*" >>"${STUB_LOG:?STUB_LOG is required}"
+stack_name="${1:-}"
+if [ -n "${stack_name}" ] && [ -n "${LAYERS_DIR:-}" ]; then
+  layer="${LAYERS_DIR}/${stack_name}"
+  # real stack tarballs ship a profile.d/ directory inside the layer
+  mkdir -p "${layer}/profile.d"
+  touch "${layer}/.installed"
+  case "${stack_name}" in
+    php)
+      # build L37/L40 expect sbin/php-fpm, lib/php/PEAR and ext/
+      mkdir -p "${layer}/bin" "${layer}/lib/php/PEAR" "${layer}/sbin" "${layer}/ext"
+      printf '#!/bin/sh\n' > "${layer}/sbin/php-fpm"
+      ;;
+    nginx)
+      # build L108 copies /opt/drycc/nginx/conf/* into the nginx layer
+      mkdir -p "${layer}/conf"
+      printf '# base nginx conf\n' > "${layer}/conf/base.conf"
+      ;;
+  esac
+fi
+if [ -n "${STUB_INSTALL_STACK_EXIT:-}" ]; then
+  exit "${STUB_INSTALL_STACK_EXIT}"
+fi
+exit 0

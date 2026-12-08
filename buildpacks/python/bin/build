@@ -30,7 +30,7 @@ EOF
 fi
 if [ "${PIP_EXTRA_INDEX_URL}" ]; then
   tee >>"${python_layer_dir}/profile.d/pip.sh" <<EOF
-python -m pip  config set global.extra-index-url "${PIP_INDEX_URL}"
+python -m pip  config set global.extra-index-url "${PIP_EXTRA_INDEX_URL}"
 EOF
 fi
 

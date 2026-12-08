@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Generic command stub: logs "name args..." to $STUB_LOG, then runs
+# optional custom behavior from $STUB_<NAME>_BEHAVIOR (bash snippet).
+set -eou pipefail
+name="$(basename "$0")"
+printf '%s %s\n' "${name}" "$*" >>"${STUB_LOG:?STUB_LOG is required}"
+behavior_var="STUB_$(echo "${name}" | tr '[:lower:]-' '[:upper:]_')_BEHAVIOR"
+# shellcheck disable=SC2086
+eval "${!behavior_var:-}"
+exit 0

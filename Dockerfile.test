@@ -1,0 +1,17 @@
+FROM debian:bookworm-slim
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+       bats ca-certificates curl jq python3 shellcheck \
+  && rm -rf /var/lib/apt/lists/* \
+  && case "$(dpkg --print-architecture)" in \
+       amd64) yj_arch=amd64 ;; \
+       arm64) yj_arch=arm64 ;; \
+       *) echo "unsupported arch" && exit 1 ;; \
+     esac \
+  && curl -fsSL "https://github.com/sclevine/yj/releases/download/v5.1.0/yj-linux-${yj_arch}" \
+       -o /usr/local/bin/yj \
+  && chmod +x /usr/local/bin/yj
+
+WORKDIR /pack
+CMD ["/pack/bin/test-unit"]

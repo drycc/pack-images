@@ -3,3 +3,6 @@
 .tools
 build.toml.*.*
 buildpacks/*/buildpack.toml
+buildpacks/*/default*version
+__pycache__/
+*.pyc

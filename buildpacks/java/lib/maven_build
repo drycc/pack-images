@@ -1,16 +1,25 @@
 #!/usr/bin/env bash
+set -eo pipefail
 layers_dir=$1
 target_layer_dir=$2
 maven_layer_dir="${layers_dir}/maven"
 mkdir -p "${maven_layer_dir}"
 # maven build
 echo "---> Building target with maven"
-cp -rf "$(pwd)" /tmp/source \
-  && cd /tmp/source \
-  && ln -s "${layers_dir}/maven" "${HOME}/.m2" \
-  && bash mvnw clean install -B -DskipTests \
-  && mv /tmp/source/target "${target_layer_dir}" \
-  && cd -
+cp -rf "$(pwd)" /tmp/source
+cd /tmp/source
+ln -s "${layers_dir}/maven" "${HOME}/.m2"
+if [ -f mvnw ]; then
+  bash mvnw clean install -B -DskipTests
+else
+  command -v mvn >/dev/null 2>&1 || {
+    echo "---> Error: no mvnw and no mvn available to build the app" >&2
+    exit 1
+  }
+  mvn clean install -B -DskipTests
+fi
+mv /tmp/source/target "${target_layer_dir}"
+cd -
 
 cat >"${target_layer_dir}/profile.d/target.sh" <<EOL
 # only execute at runtime

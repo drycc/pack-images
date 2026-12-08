@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Stub for init-stack: buildpacks SOURCE this file (`. init-stack`), NOT
+# execute it — so it must not `exit` (that would kill the sourcing build
+# script) and must not change shell options. It only logs and exports the
+# environment the real stack init would provide.
+name="init-stack"  # basename "$0" would be the sourcing script's name
+printf '%s %s\n' "${name}" "$*" >>"${STUB_LOG:?STUB_LOG is required}"
+export INIT_STACK=1
+export DRYCC_APP="${DRYCC_APP:-sample-app}"

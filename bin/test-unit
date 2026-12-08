@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+#
+# This script is designed to be run inside the test container.
+#
+
+set -eou pipefail
+
+cd /pack
+# the checkout is bind-mounted: never write __pycache__ into it
+export PYTHONDONTWRITEBYTECODE=1
+# materialize per-buildpack default versions from versions.env (idempotent)
+bash _scripts/sync-versions.sh
+echo "--- python unittest ---"
+python3 -m unittest discover -s tests/unit -p "test_*.py" -v
+echo "--- bats ---"
+bats tests/unit/

@@ -11,11 +11,19 @@ plan_path=$2
 
 # 3. GET CONFIGURATION
 php_version=8.2
+php_default_file="$(dirname "$0")/../default-version"
+if [ -f "${php_default_file}" ]; then
+    php_version="$(cat "${php_default_file}")"
+fi
 if [[ -f .php-version ]]; then
     php_version=$(tr <.php-version -d '[:space:]')
 fi
 
 nginx_version=1.25.1
+nginx_default_file="$(dirname "$0")/../default-nginx-version"
+if [ -f "${nginx_default_file}" ]; then
+    nginx_version="$(cat "${nginx_default_file}")"
+fi
 if [[ -f .nginx-version ]]; then
     nginx_version=$(tr <.nginx-version -d '[:space:]')
 fi

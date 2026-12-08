@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Stub for php-ext-install: logs the call plus INSTALL_ROOT (set by callers).
+set -eou pipefail
+name="$(basename "$0")"
+printf '%s %s INSTALL_ROOT=%s\n' "${name}" "$*" "${INSTALL_ROOT:-}" >>"${STUB_LOG:?STUB_LOG is required}"
+exit 0

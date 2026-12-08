@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Stub for scanelp: logs the call and emits fake ELF runtime deps.
+set -eou pipefail
+name="$(basename "$0")"
+printf '%s %s\n' "${name}" "$*" >>"${STUB_LOG:?STUB_LOG is required}"
+printf '%s\n' "${STUB_SCANELP_DEPS:-libc6}"
+exit 0
