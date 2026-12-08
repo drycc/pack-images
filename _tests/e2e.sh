@@ -20,7 +20,20 @@ set -Eeuo pipefail
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${TESTS_DIR}/.." && pwd)"
 TEST_TMP_DIR="$(mktemp -d /tmp/pack-images-e2e.XXXXXX)"
-trap 'rm -rf "${TEST_TMP_DIR}"' EXIT
+
+# Combined exit trap: normal-exit run cleanup (agent-cleanup, when the
+# library is loaded) + the pre-existing temp dir removal. The run journal is
+# what lets the host reaper reclaim everything if CI SIGKILLs us mid-build —
+# the trap below alone cannot cover that path.
+e2e_on_exit() {
+  local rc=$?
+  if declare -f agent_cleanup_run_end >/dev/null 2>&1; then
+    agent_cleanup_run_end
+  fi
+  rm -rf "${TEST_TMP_DIR}"
+  return "$rc"
+}
+trap e2e_on_exit EXIT
 
 # shellcheck disable=SC1091
 . "${TESTS_DIR}/lib.sh"
@@ -52,6 +65,8 @@ EXTENDED_LANGS=(python node go java ruby rust php)
 # every Procfile prints "<lang> e2e ok" on stdout
 ensure_podman_socket() {
   if [ -n "${DOCKER_HOST:-}" ]; then
+    # An externally supplied DOCKER_HOST is a borrowed resource: never
+    # started, stopped, or registered for cleanup by this run.
     e2e_log "using DOCKER_HOST: ${DOCKER_HOST}"
     return 0
   fi
@@ -60,31 +75,45 @@ ensure_podman_socket() {
   # uploads a large stream over that API — the server then drops it mid-flight
   # ("io: read/write on closed pipe", "server closed idle connection"), which
   # is what broke CI for every image larger than python's.
+  #
+  # The socket is per-run unique (run UUID via agent-cleanup, or this run's
+  # temp dir locally) — never a fixed shared path. That is what lets the host
+  # reaper attribute pack creator containers to this run by their socket bind
+  # mount, and it removes all cross-run reuse/kill races.
   local socket
-  socket="${E2E_PODMAN_SOCKET:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/pack-e2e/podman.sock}"
-  # A leftover socket file from a previous pipeline is not a running service:
-  # its process is gone, so verify with a ping before reusing it.
-  if [ -S "${socket}" ] && curl -fsS --unix-socket "${socket}" \
-      "http://localhost/_ping" >/dev/null 2>&1; then
-    e2e_log "reusing e2e podman service socket: ${socket}"
-  else
-    e2e_log "starting podman system service (no idle timeout) on ${socket}"
-    rm -f "${socket}"
-    mkdir -p "$(dirname "${socket}")"
-    podman system service --time=0 "unix://${socket}" \
-      >"${TEST_TMP_DIR}/podman-service.log" 2>&1 &
-    local waited=0
-    local wait_secs="${E2E_SOCKET_WAIT:-30}"
-    while [ "${waited}" -lt "${wait_secs}" ]; do
-      if [ -S "${socket}" ] && curl -fsS --unix-socket "${socket}" \
-          "http://localhost/_ping" >/dev/null 2>&1; then
-        break
-      fi
-      sleep 1
-      waited=$((waited + 1))
-    done
+  # Explicit override (used by harness tests) > per-run journal socket > local
+  # temp dir. Never a fixed shared path.
+  socket="${E2E_PODMAN_SOCKET:-${AGENT_CLEANUP_RUN_SOCKET:-${TEST_TMP_DIR}/podman.sock}}"
+  e2e_log "starting podman system service (no idle timeout) on ${socket}"
+  rm -f "${socket}"
+  mkdir -p "$(dirname "${socket}")"
+  podman system service --time=0 "unix://${socket}" \
+    >"${TEST_TMP_DIR}/podman-service.log" 2>&1 &
+  local service_pid=$!
+  if declare -f agent_cleanup_register >/dev/null 2>&1 && [ -n "${AGENT_CLEANUP_RUN_UUID:-}" ]; then
+    # Register the service (pid + starttime identity) and this run's socket so
+    # the reaper can reclaim both if the run is SIGKILLed.
+    local starttime
+    starttime="$(_agent_cleanup_starttime_of "$service_pid")"
+    agent_cleanup_register podman-service "$service_pid" "${starttime:-0}"
+    agent_cleanup_register creators-by-socket "$socket"
   fi
-  if ! curl -fsS --unix-socket "${socket}" "http://localhost/_ping" >/dev/null 2>&1; then
+  local waited=0
+  local wait_secs="${E2E_SOCKET_WAIT:-30}"
+  while [ "${waited}" -lt "${wait_secs}" ]; do
+    if [ -S "${socket}" ] && curl -fsS --max-time 5 --unix-socket "${socket}" \
+        "http://localhost/_ping" >/dev/null 2>&1; then
+      break
+    fi
+    # A service that already exited will never answer: stop waiting early,
+    # but report through the single "did not come up" path below.
+    if ! kill -0 "$service_pid" 2>/dev/null; then
+      break
+    fi
+    sleep 1
+    waited=$((waited + 1))
+  done
+  if ! curl -fsS --max-time 5 --unix-socket "${socket}" "http://localhost/_ping" >/dev/null 2>&1; then
     e2e_fail "podman socket ${socket} did not come up (see ${TEST_TMP_DIR}/podman-service.log)"
     exit 1
   fi
@@ -139,14 +168,18 @@ build_builder() {
     STACK_RUN_IMAGE="${RUN_IMAGE}" STACK_BUILD_IMAGE="${BUILD_IMAGE}" \
     python3 "${REPO_ROOT}/_scripts/utils.py" toml \
     "${REPO_ROOT}/builder.toml" "${REPO_ROOT}/builder.toml.${suffix}"
+  # Isolate pack's config per run: writing trusted-builders into the shared
+  # ~/.config/pack/config.json is a cross-run write race and leaves stale
+  # trust for a mutable tag behind. PACK_HOME keeps every pack invocation in
+  # this run's own config dir, and `pack build --trust-builder` (see
+  # test_app) replaces the global trust entry entirely.
+  export PACK_HOME="${TEST_TMP_DIR}/pack-home"
+  mkdir -p "${PACK_HOME}"
   DOCKER_HOST="${DOCKER_HOST:-unix://$(podman info -f "{{.Host.RemoteSocket.Path}}")}" \
     pack builder create "${BUILDER_IMAGE}" \
     --config "${REPO_ROOT}/builder.toml.${suffix}" \
     --pull-policy if-not-present
   rm -rf "${REPO_ROOT}/builder.toml.${suffix}" "${REPO_ROOT}"/buildpacks/*/buildpack.toml
-  # untrusted builders get their lifecycle wrapped in a container with
-  # /var/run/docker.sock bind-mounted — impossible under rootless podman.
-  pack config trusted-builders add "${BUILDER_IMAGE}" >/dev/null 2>&1 || true
 }
 
 # test_app <lang>: pack build the sample app and assert its Procfile output
@@ -163,11 +196,15 @@ test_app() {
   fi
   e2e_log "pack build ${lang} sample app"
   # E2E_BUILD_TIMEOUT=0 (default) disables the cap; large first builds on
-  # slow agents (e.g. java on arm64) legitimately exceed ten minutes
+  # slow agents (e.g. java on arm64) legitimately exceed ten minutes.
+  # --kill-after only matters when the cap is non-zero: it escalates a wedged
+  # pack to SIGKILL after the TERM grace instead of waiting forever. The
+  # workflow-level Woodpecker `timeout:` remains the outer backstop.
   # shellcheck disable=SC2086
-  if ! timeout "${E2E_BUILD_TIMEOUT:-0}" pack ${E2E_PACK_FLAGS:-} build "e2e-${lang}" \
+  if ! timeout --signal=TERM --kill-after=60 "${E2E_BUILD_TIMEOUT:-0}" pack ${E2E_PACK_FLAGS:-} build "e2e-${lang}" \
       --path "${appdir}" \
       --builder "${BUILDER_IMAGE}" \
+      --trust-builder \
       --pull-policy if-not-present \
       --docker-host inherit \
       --network host \
@@ -217,5 +254,21 @@ main() {
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+  # Run journal: on CI agents the agent-cleanup library is REQUIRED — without
+  # it a SIGKILLed run leaves pack creator containers running on the shared
+  # runner. Locally the library is optional (no-op when absent).
+  if [ -f /usr/local/lib/agent-cleanup/lib.sh ]; then
+    # shellcheck disable=SC1091
+    . /usr/local/lib/agent-cleanup/lib.sh
+    agent_cleanup_run_begin
+    # Fixed e2e-<lang> image tags are shared names: serialize pack e2e runs
+    # on this host so concurrent pipelines cannot overwrite each other's
+    # images mid-build. The wait is bounded; the workflow timeout is the
+    # outer backstop.
+    agent_cleanup_lock pack-images-e2e
+  elif [ -n "${CI:-}" ]; then
+    echo "FATAL: agent-cleanup library missing on CI agent (install-cleanup.sh not run?)" >&2
+    exit 1
+  fi
   main "$@"
 fi

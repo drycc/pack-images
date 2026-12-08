@@ -7,6 +7,13 @@ labels:
   type: exec
   platform: ${platform}
 
+# Hard deadline for the whole workflow (minutes). Consumers of agent-cleanup
+# MUST set this: if a run wedges (lock wait, wedged pack, slow registry), CI
+# SIGKILLs the process group at the deadline, and the host reaper then
+# reclaims the run's leftover creator containers/service via its journal.
+# Without it a wedged run would hang forever and never become reaping-eligible.
+timeout: 90
+
 depends_on:
 # test-linux skips cron runs; without optional the cron trigger of this
 # pipeline would be excluded too
