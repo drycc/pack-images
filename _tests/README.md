@@ -10,8 +10,8 @@ No kind, no cluster — this project's runtime surface is podman + the pack CLI.
 
 | Profile | Languages | Used for |
 |---|---|---|
-| `core` | python | PR gate (`make test-e2e`) |
-| `extended` | python node go java ruby rust php | push/tag/cron (`make test-e2e-extended`) |
+| `core` | python trusted + untrusted lifecycle-image build | PR gate (`make test-e2e`) |
+| `extended` | all seven languages trusted, plus python untrusted | push/tag/cron (`make test-e2e-extended`) |
 
 ## Environment
 
@@ -35,7 +35,7 @@ CODENAME=trixie DEV_REGISTRY=registry.drycc.cc make test-e2e-extended
 
 ```
 E2E_BASE_IMAGE=...        # full base image reference override
-E2E_REGISTRY=...          # local image tag prefix (default: localhost/e2e)
+E2E_REGISTRY=...          # local image tag prefix (default: localhost:5000/e2e)
 E2E_CLEAR_CACHE=1         # force a full rebuild (use after versions.env bumps)
 E2E_BUILD_TIMEOUT=0       # per-language pack build timeout (0 = no limit)
 E2E_PACK_FLAGS=-v         # extra pack flags (make test-e2e* passes -v)
@@ -52,6 +52,13 @@ E2E_ONLY=<lang>           # run a single language regardless of PROFILE
   prints `<lang> e2e ok`
 
 ## How images flow
+
+The harness also builds the native lifecycle image and runs the first selected
+language (python in normal profiles) once without `--trust-builder`, passing
+that image through `--lifecycle-image` and using `--pull-policy never` so the
+local-only test does not resolve platform digests through a registry. This
+verifies the untrusted analyze/restore/export path in addition to the existing
+trusted creator path.
 
 `pack build` saves each app image to the local container daemon, and the run
 check starts it with podman. pack's image save goes through podman's

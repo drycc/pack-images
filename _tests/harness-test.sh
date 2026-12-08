@@ -24,6 +24,14 @@ assert_eq() {
   fi
 }
 
+assert_not_contains() {
+  local haystack="$1" needle="$2" message="$3"
+  if [[ "${haystack}" == *"${needle}"* ]]; then
+    printf 'FAIL: %s\n  expected not to contain: %s\n' "${message}" "${needle}" >&2
+    FAILURES=$((FAILURES + 1))
+  fi
+}
+
 FAKE_BIN="$(mktemp -d)"
 FAKE_PACK_BIN="$(mktemp -d)"
 CALL_LOG="$(mktemp)"
@@ -41,8 +49,8 @@ fi
 if [ "${1:-}" = "run" ]; then
   for arg in "$@"; do
     case "${arg}" in
-      */e2e-*) base="${arg##*/}"; echo "${base#e2e-} e2e ok"; exit 0 ;;
-      e2e-*) echo "${arg#e2e-} e2e ok"; exit 0 ;;
+      */e2e-*) base="${arg##*/}"; base="${base#e2e-}"; echo "${base%-untrusted} e2e ok"; exit 0 ;;
+      e2e-*) base="${arg#e2e-}"; echo "${base%-untrusted} e2e ok"; exit 0 ;;
     esac
   done
 fi
@@ -103,28 +111,43 @@ export DEV_REGISTRY=registry.example.test
 
 # override real builds: orchestration only, no containers needed
 build_stack() { echo "build_stack $*" >>"${CALL_LOG}"; }
+build_lifecycle() { echo "build_lifecycle $*" >>"${CALL_LOG}"; }
 build_builder() { echo "build_builder $*" >>"${CALL_LOG}"; }
 
 scenario_core_runs_one_language() {
   : >"${CALL_LOG}"
-  PATH="${FAKE_PACK_BIN}:${PATH}" DOCKER_HOST="unix:///tmp/fake-podman.sock" PROFILE=core main
-  assert_eq "$(grep -c '^pack build ' "${CALL_LOG}")" "1" "core runs exactly one pack build"
+  PATH="${FAKE_PACK_BIN}:${PATH}" DOCKER_HOST="unix:///tmp/fake-podman.sock" E2E_ONLY='' PROFILE=core main
+  assert_eq "$(grep -c '^pack build ' "${CALL_LOG}")" "2" "core runs trusted and untrusted python builds"
   assert_contains "$(grep -c '^build_stack' "${CALL_LOG}")" "1" "build_stack ran once"
+  assert_contains "$(grep -c '^build_lifecycle' "${CALL_LOG}")" "1" "build_lifecycle ran once"
   assert_contains "$(grep -c '^build_builder' "${CALL_LOG}")" "1" "build_builder ran once"
+  local untrusted
+  untrusted="$(grep '^pack build e2e-python-untrusted ' "${CALL_LOG}")"
+  assert_contains "${untrusted}" "--lifecycle-image ${LIFECYCLE_IMAGE}" \
+    "untrusted build uses the local lifecycle image"
+  assert_not_contains "${untrusted}" "--trust-builder" \
+    "untrusted build omits trust"
+  assert_contains "${untrusted}" "--pull-policy never" \
+    "local untrusted build skips registry digest resolution"
+  assert_contains "$(grep '^pack build e2e-python ' "${CALL_LOG}")" "--pull-policy if-not-present" \
+    "trusted build retains its existing pull policy"
+  assert_contains "$(grep '^pack build e2e-python ' "${CALL_LOG}")" "--trust-builder" \
+    "existing build retains trusted creator coverage"
 }
 
 scenario_extended_runs_all_languages() {
   : >"${CALL_LOG}"
-  PATH="${FAKE_PACK_BIN}:${PATH}" DOCKER_HOST="unix:///tmp/fake-podman.sock" PROFILE=extended main
-  assert_eq "$(grep -c '^pack build ' "${CALL_LOG}")" "7" "extended runs seven pack builds"
+  PATH="${FAKE_PACK_BIN}:${PATH}" DOCKER_HOST="unix:///tmp/fake-podman.sock" E2E_ONLY='' PROFILE=extended main
+  assert_eq "$(grep -c '^pack build ' "${CALL_LOG}")" "8" "extended runs seven trusted builds plus one untrusted build"
 }
 
 scenario_e2e_only_runs_one_language() {
   : >"${CALL_LOG}"
   PATH="${FAKE_PACK_BIN}:${PATH}" DOCKER_HOST="unix:///tmp/fake-podman.sock" \
     PROFILE=extended E2E_ONLY=go main
-  assert_eq "$(grep -c '^pack build ' "${CALL_LOG}")" "1" "E2E_ONLY narrows the scenario set"
+  assert_eq "$(grep -c '^pack build ' "${CALL_LOG}")" "2" "E2E_ONLY runs trusted and untrusted forms of one language"
   assert_contains "$(cat "${CALL_LOG}")" "pack build e2e-go" "E2E_ONLY picks the named language"
+  assert_contains "$(cat "${CALL_LOG}")" "pack build e2e-go-untrusted" "E2E_ONLY adds only the selected language's untrusted build"
 }
 
 scenario_pack_download_fallback() {

@@ -35,7 +35,7 @@ PY
 }
 
 teardown() {
-  rm -rf "${REPO_ROOT}/.tools/lifecycle"
+  rm -f "${REPO_ROOT}"/.tools/lifecycle/lifecycle-v0.20.18-test+*
   teardown_test
 }
 

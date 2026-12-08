@@ -120,7 +120,7 @@ Run `DEV_REGISTRY=registry.drycc.cc make test` and the new contract tests. Commi
 
 **Interfaces:**
 - `build_lifecycle` builds the local native `LIFECYCLE_IMAGE` before builder creation.
-- `test_app <lang> [trusted|untrusted]` defaults to the existing trusted behavior; untrusted mode omits `--trust-builder`, passes `--lifecycle-image ${LIFECYCLE_IMAGE}`, uses a distinct app image/log name, and validates the same process output.
+- `test_app <lang> [trusted|untrusted]` defaults to the existing trusted behavior; untrusted mode omits `--trust-builder`, passes `--lifecycle-image ${LIFECYCLE_IMAGE}`, uses `--pull-policy never` because all e2e inputs are local and pack otherwise resolves a platform digest through the registry, uses a distinct app image/log name, and validates the same process output. After the normal language loop, the first selected language runs once in untrusted mode (python in core/extended, or the sole `E2E_ONLY` language).
 
 - [ ] **Step 1: Add failing e2e harness assertions**
 

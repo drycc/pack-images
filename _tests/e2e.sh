@@ -39,7 +39,9 @@ trap e2e_on_exit EXIT
 . "${TESTS_DIR}/lib.sh"
 
 E2E_CODENAME="${CODENAME:?CODENAME must be set (Woodpecker injects it; pass it locally, e.g. CODENAME=trixie)}"
-E2E_REGISTRY=${E2E_REGISTRY:-localhost/e2e}
+# A port keeps pack/go-containerregistry from normalizing this local-only
+# prefix into index.docker.io/localhost/... during lifecycle-image resolution.
+E2E_REGISTRY=${E2E_REGISTRY:-localhost:5000/e2e}
 # DEV_REGISTRY is injected by Woodpecker and required unconditionally, even
 # when E2E_BASE_IMAGE overrides the full base reference
 E2E_DEV_REGISTRY="${DEV_REGISTRY:?DEV_REGISTRY must be set (Woodpecker injects it; pass it locally)}"
@@ -55,6 +57,7 @@ esac
 RUN_IMAGE="${E2E_REGISTRY}/drycc/pack:${E2E_CODENAME}-${E2E_PLATFORM}-${E2E_ARCH}"
 BUILD_IMAGE="${RUN_IMAGE}-build"
 BUILDER_IMAGE="${E2E_REGISTRY}/drycc/buildpacks:${E2E_CODENAME}-${E2E_PLATFORM}-${E2E_ARCH}"
+LIFECYCLE_IMAGE="${E2E_REGISTRY}/drycc/lifecycle:${E2E_CODENAME}-${E2E_PLATFORM}-${E2E_ARCH}"
 STACK_ID="drycc-${E2E_CODENAME}"
 PLATFORM_API=${PLATFORM_API:-0.14}
 export E2E_CODENAME E2E_REGISTRY BUILDER_IMAGE
@@ -155,6 +158,17 @@ build_stack() {
     -t "${BUILD_IMAGE}" "${REPO_ROOT}"
 }
 
+build_lifecycle() {
+  e2e_log "building lifecycle image ${LIFECYCLE_IMAGE}"
+  make -C "${REPO_ROOT}" lifecycle \
+    CODENAME="${E2E_CODENAME}" \
+    DEV_REGISTRY="${E2E_DEV_REGISTRY}" \
+    DRYCC_REGISTRY="${E2E_REGISTRY}" \
+    BASE_IMAGE="${E2E_BASE_IMAGE}" \
+    PLATFORM="${E2E_PLATFORM}" \
+    ARCH="${E2E_ARCH}"
+}
+
 build_builder() {
   e2e_log "creating builder image ${BUILDER_IMAGE}"
   bash "${REPO_ROOT}/_scripts/sync-versions.sh"
@@ -182,11 +196,23 @@ build_builder() {
   rm -rf "${REPO_ROOT}/builder.toml.${suffix}" "${REPO_ROOT}"/buildpacks/*/buildpack.toml
 }
 
-# test_app <lang>: pack build the sample app and assert its Procfile output
+# test_app <lang> [trusted|untrusted]: pack build the sample app and assert
+# its Procfile output. Untrusted mode uses the separately built lifecycle image.
 test_app() {
   local lang="$1"
-  local logfile="${TEST_TMP_DIR}/${lang}.log"
+  local mode="${2:-trusted}"
+  local app_name="e2e-${lang}"
+  local logfile="${TEST_TMP_DIR}/${lang}-${mode}.log"
   local appdir="${TESTS_DIR}/apps/${lang}"
+  local lifecycle_args=(--trust-builder)
+  local pull_policy="if-not-present"
+  if [[ "${mode}" == "untrusted" ]]; then
+    app_name="${app_name}-untrusted"
+    lifecycle_args=(--lifecycle-image "${LIFECYCLE_IMAGE}")
+    # FetchForPlatform otherwise resolves a registry digest even for a local
+    # image with if-not-present. All untrusted e2e inputs are built locally.
+    pull_policy="never"
+  fi
   local start_cmd clear_cache_opt=""
   start_cmd="$(sed -n 's/^web: //p' "${appdir}/Procfile")"
   # pack layer caches make CI runs fast; after a versions.env bump the stale
@@ -194,18 +220,18 @@ test_app() {
   if [ "${E2E_CLEAR_CACHE:-0}" = "1" ]; then
     clear_cache_opt="--clear-cache"
   fi
-  e2e_log "pack build ${lang} sample app"
+  e2e_log "pack build ${lang} sample app (${mode})"
   # E2E_BUILD_TIMEOUT=0 (default) disables the cap; large first builds on
   # slow agents (e.g. java on arm64) legitimately exceed ten minutes.
   # --kill-after only matters when the cap is non-zero: it escalates a wedged
   # pack to SIGKILL after the TERM grace instead of waiting forever. The
   # workflow-level Woodpecker `timeout:` remains the outer backstop.
   # shellcheck disable=SC2086
-  if ! timeout --signal=TERM --kill-after=60 "${E2E_BUILD_TIMEOUT:-0}" pack ${E2E_PACK_FLAGS:-} build "e2e-${lang}" \
+  if ! timeout --signal=TERM --kill-after=60 "${E2E_BUILD_TIMEOUT:-0}" pack ${E2E_PACK_FLAGS:-} build "${app_name}" \
       --path "${appdir}" \
       --builder "${BUILDER_IMAGE}" \
-      --trust-builder \
-      --pull-policy if-not-present \
+      "${lifecycle_args[@]}" \
+      --pull-policy "${pull_policy}" \
       --docker-host inherit \
       --network host \
       --env "DRYCC_APP=${lang}" \
@@ -218,15 +244,15 @@ test_app() {
   # so run the Procfile command through the launcher entrypoint explicitly.
   local out
   # shellcheck disable=SC2086
-  if ! out="$(podman run --rm "e2e-${lang}" ${start_cmd} 2>&1)"; then
-    e2e_fail "podman run e2e-${lang} failed" "${logfile}"
+  if ! out="$(podman run --rm "${app_name}" ${start_cmd} 2>&1)"; then
+    e2e_fail "podman run ${app_name} failed" "${logfile}"
     return 1
   fi
   if [[ "${out}" != *"${lang} e2e ok"* ]]; then
-    e2e_fail "e2e-${lang} output does not contain '${lang} e2e ok': ${out}" "${logfile}"
+    e2e_fail "${app_name} output does not contain '${lang} e2e ok': ${out}" "${logfile}"
     return 1
   fi
-  e2e_log "${lang}: PASS"
+  e2e_log "${lang} (${mode}): PASS"
 }
 
 main() {
@@ -245,11 +271,13 @@ main() {
   ensure_podman_socket
   ensure_pack
   build_stack
+  build_lifecycle
   build_builder
   local lang
   for lang in "${langs[@]}"; do
     test_app "${lang}" || exit 1
   done
+  test_app "${langs[0]}" untrusted || exit 1
   e2e_log "all ${profile} scenarios passed"
 }
 
