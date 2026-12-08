@@ -13,7 +13,8 @@
 ## Global Constraints
 
 - Use official lifecycle release binaries and repository-pinned SHA256 values; never commit binaries.
-- Use the standard `/cnb` layout and `drycc/base:${CODENAME}`; do not add `/opt/drycc` compatibility links.
+- Use the standard `/cnb` layout and `${DEV_REGISTRY}/drycc/base:${CODENAME}`; do not add `/opt/drycc` compatibility links.
+- Require injected `DEV_REGISTRY` and `CODENAME` without literal/default fallbacks; manifest templates use `{{registry}}` and receive `DRYCC_REGISTRY` from CI.
 - Preserve `io.buildpacks.lifecycle.version`, `io.buildpacks.lifecycle.apis`, and `io.buildpacks.builder.metadata` from release metadata.
 - Support linux/amd64 (`x86-64` release asset) and linux/arm64 (`arm64` release asset).
 - Do not change builder.toml, imagebuilder, buildpack runtime versions, or existing pack image behavior.

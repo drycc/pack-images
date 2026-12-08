@@ -164,7 +164,6 @@ build_lifecycle() {
     CODENAME="${E2E_CODENAME}" \
     DEV_REGISTRY="${E2E_DEV_REGISTRY}" \
     DRYCC_REGISTRY="${E2E_REGISTRY}" \
-    BASE_IMAGE="${E2E_BASE_IMAGE}" \
     PLATFORM="${E2E_PLATFORM}" \
     ARCH="${E2E_ARCH}"
 }

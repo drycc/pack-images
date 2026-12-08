@@ -1,12 +1,12 @@
-image: registry.drycc.cc/drycc/lifecycle:{{codename}}
+image: {{registry}}/drycc/lifecycle:{{codename}}
 manifests:
   -
-    image: registry.drycc.cc/drycc/lifecycle:{{codename}}-linux-amd64
+    image: {{registry}}/drycc/lifecycle:{{codename}}-linux-amd64
     platform:
       architecture: amd64
       os: linux
   -
-    image: registry.drycc.cc/drycc/lifecycle:{{codename}}-linux-arm64
+    image: {{registry}}/drycc/lifecycle:{{codename}}-linux-arm64
     platform:
       architecture: arm64
       os: linux

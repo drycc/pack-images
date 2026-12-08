@@ -6,7 +6,7 @@ steps:
 - name: generate-manifest
   image: bash
   commands:
-  - sed -i "s/registry.drycc.cc/$${DRYCC_REGISTRY}/g" .woodpecker/manifest-lifecycle.tmpl
+  - sed -i "s#{{registry}}#$${DRYCC_REGISTRY}#g" .woodpecker/manifest-lifecycle.tmpl
   - sed -i "s/{{codename}}/$${CODENAME}/g" .woodpecker/manifest-lifecycle.tmpl
   environment:
     CODENAME:

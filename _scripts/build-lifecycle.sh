@@ -4,7 +4,8 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LIFECYCLE_VERSION="${LIFECYCLE_VERSION:?LIFECYCLE_VERSION is required}"
 ARCH="${ARCH:?ARCH is required}"
-BASE_IMAGE="${BASE_IMAGE:?BASE_IMAGE is required}"
+DEV_REGISTRY="${DEV_REGISTRY:?DEV_REGISTRY must be set by Woodpecker; no default is allowed}"
+CODENAME="${CODENAME:?CODENAME must be set by Woodpecker; no default is allowed}"
 LIFECYCLE_IMAGE="${LIFECYCLE_IMAGE:?LIFECYCLE_IMAGE is required}"
 LIFECYCLE_CHECKSUMS="${LIFECYCLE_CHECKSUMS:-${REPO_ROOT}/_scripts/lifecycle.sha256}"
 
@@ -56,7 +57,8 @@ if [[ "${#metadata[@]}" -ne 3 ]]; then
 fi
 
 podman build -f "${REPO_ROOT}/Dockerfile.lifecycle" \
-  --build-arg "BASE_IMAGE=${BASE_IMAGE}" \
+  --build-arg "DEV_REGISTRY=${DEV_REGISTRY}" \
+  --build-arg "CODENAME=${CODENAME}" \
   --build-arg "LIFECYCLE_ARCHIVE=.tools/lifecycle/${asset}" \
   --build-arg "LIFECYCLE_VERSION=${metadata[0]}" \
   --build-arg "LIFECYCLE_APIS=${metadata[1]}" \

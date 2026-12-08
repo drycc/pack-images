@@ -20,7 +20,7 @@ with [Cloud Native Buildpacks'](https://buildpacks.io)
 To build the native lifecycle image for the current host:
 
 ```bash
-CODENAME=trixie DEV_REGISTRY=registry.drycc.cc make lifecycle
+CODENAME=trixie DEV_REGISTRY=registry.example.com make lifecycle
 ```
 
 CI publishes linux/amd64 and linux/arm64 images plus the multi-architecture

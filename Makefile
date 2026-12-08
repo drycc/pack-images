@@ -1,5 +1,4 @@
-# If DRYCC_REGISTRY is not set, try to populate it from legacy DEV_REGISTRY
-DEV_REGISTRY ?= registry.drycc.cc
+# DRYCC_REGISTRY defaults to the CI-injected DEV_REGISTRY when not set.
 DRYCC_REGISTRY ?= ${DEV_REGISTRY}
 include versions.env
 PLATFORM ?= $(shell python3 _scripts/utils.py platform)
@@ -34,7 +33,7 @@ publish-pack: pack
 	@podman push ${STACK_BUILD_IMAGE}
 
 lifecycle:
-	LIFECYCLE_VERSION=${LIFECYCLE_VERSION} ARCH=${ARCH} BASE_IMAGE=${BASE_IMAGE} LIFECYCLE_IMAGE=${LIFECYCLE_IMAGE} \
+	LIFECYCLE_VERSION=${LIFECYCLE_VERSION} ARCH=${ARCH} DEV_REGISTRY=${DEV_REGISTRY} CODENAME=${CODENAME} LIFECYCLE_IMAGE=${LIFECYCLE_IMAGE} \
 		bash _scripts/build-lifecycle.sh
 
 publish-lifecycle: lifecycle

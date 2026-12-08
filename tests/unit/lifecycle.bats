@@ -6,7 +6,8 @@ setup() {
   setup_test
   export LIFECYCLE_VERSION="v0.20.18-test"
   export ARCH="amd64"
-  export BASE_IMAGE="registry.example.com/drycc/base:test"
+  export DEV_REGISTRY="registry.example.com"
+  export CODENAME="test"
   export LIFECYCLE_IMAGE="registry.example.com/drycc/lifecycle:test-linux-amd64"
   export STUB_CURL_FIXTURE="${TEST_TMP_DIR}/lifecycle-fixture.tgz"
   export LIFECYCLE_CHECKSUMS="${TEST_TMP_DIR}/lifecycle.sha256"
@@ -47,6 +48,8 @@ teardown() {
   assert_file_contains "${STUB_LOG}" "podman build"
   assert_file_contains "${STUB_LOG}" "LIFECYCLE_ARCHIVE=.tools/lifecycle/lifecycle-v0.20.18-test+linux.x86-64.tgz"
   assert_file_contains "${STUB_LOG}" "LIFECYCLE_VERSION=0.20.18-test"
+  assert_file_contains "${STUB_LOG}" "DEV_REGISTRY=registry.example.com"
+  assert_file_contains "${STUB_LOG}" "CODENAME=test"
   assert_file_contains "${STUB_LOG}" 'LIFECYCLE_APIS={"buildpack":{"deprecated":[],"supported":["0.8","0.11"]},"platform":{"deprecated":[],"supported":["0.9","0.14"]}}'
   assert_file_contains "${STUB_LOG}" 'LIFECYCLE_BUILDER_METADATA={"lifecycle":{"version":"0.20.18-test"},"api":{"buildpack":"0.8","platform":"0.9"}}'
 }
@@ -83,6 +86,15 @@ teardown() {
   run bash "${REPO_ROOT}/_scripts/build-lifecycle.sh"
   [ "$status" -ne 0 ]
   [[ "$output" == *"checksum mismatch"* ]]
+  [ "$(grep -c '^podman ' "${STUB_LOG}" || true)" -eq 0 ]
+}
+
+@test "lifecycle image: DEV_REGISTRY is required" {
+  unset DEV_REGISTRY
+  export BASE_IMAGE="registry.example.com/drycc/base:test"
+  run bash "${REPO_ROOT}/_scripts/build-lifecycle.sh"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"DEV_REGISTRY must be set"* ]]
   [ "$(grep -c '^podman ' "${STUB_LOG}" || true)" -eq 0 ]
 }
 

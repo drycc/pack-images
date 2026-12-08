@@ -6,7 +6,7 @@ Build and publish a Drycc-managed OCI lifecycle image for `pack build --lifecycl
 
 ## Goals
 
-- Use `drycc/base:${CODENAME}` and the standard `/cnb` layout.
+- Use `${DEV_REGISTRY}/drycc/base:${CODENAME}` and the standard `/cnb` layout; `DEV_REGISTRY` and `CODENAME` are required build inputs with no defaults.
 - Pin the official lifecycle release and verify architecture-specific SHA256 checksums before building.
 - Keep binaries out of Git; cached/downloaded artifacts live under the existing ignored `.tools/` directory.
 - Preserve lifecycle version/API metadata as OCI labels generated from the release's `lifecycle.toml`.
