@@ -1,0 +1,1 @@
+web: java -cp /layers/drycc_java/target/target/e2e-1.0.jar e2e.Hello

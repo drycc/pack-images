@@ -1,0 +1,46 @@
+matrix:
+  platform:
+  - linux/amd64
+  - linux/arm64
+
+labels:
+  type: exec
+  platform: ${platform}
+
+depends_on:
+# test-linux skips cron runs; without optional the cron trigger of this
+# pipeline would be excluded too
+- name: test-linux
+  optional: true
+
+steps:
+# Both scenarios run on the dedicated no-idle-timeout podman service from
+# _tests/e2e.sh; the system socket drops large image export streams
+# mid-flight ("Saving e2e-java..." / "server closed idle connection").
+- name: e2e-smoke
+  image: bash
+  commands:
+  - make test-e2e
+  environment:
+    CODENAME:
+      from_secret: codename
+    DEV_REGISTRY:
+      from_secret: dev_registry
+  when:
+    event:
+    - pull_request
+
+- name: e2e-extended
+  image: bash
+  commands:
+  - make test-e2e-extended
+  environment:
+    CODENAME:
+      from_secret: codename
+    DEV_REGISTRY:
+      from_secret: dev_registry
+  when:
+    event:
+    - push
+    - tag
+    - cron
