@@ -1,0 +1,20 @@
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+
+USER root
+
+ARG LIFECYCLE_ARCHIVE
+ARG LIFECYCLE_VERSION
+ARG LIFECYCLE_APIS
+ARG LIFECYCLE_BUILDER_METADATA
+
+COPY ${LIFECYCLE_ARCHIVE} /tmp/lifecycle.tgz
+RUN mkdir -p /cnb /layers \
+  && tar -xzf /tmp/lifecycle.tgz -C /cnb \
+  && rm -f /tmp/lifecycle.tgz
+
+LABEL io.buildpacks.lifecycle.version="${LIFECYCLE_VERSION}" \
+  io.buildpacks.lifecycle.apis="${LIFECYCLE_APIS}" \
+  io.buildpacks.builder.metadata="${LIFECYCLE_BUILDER_METADATA}"
+
+WORKDIR /layers
