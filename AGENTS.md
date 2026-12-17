@@ -1,5 +1,12 @@
 # pack-images
 
+> Component of the Drycc Workflow platform. `../workflow/AGENTS.md` defines
+> the platform-wide rules — Language, commit format, design and test
+> discipline, the Controller API contract, CI-injected build variables
+> (DEV_REGISTRY/CODENAME), and the integration architecture — and they
+> apply in full here. This file adds only the rules specific to this
+> repository; update it in the same commit that changes them.
+
 Drycc CNB (Cloud Native Buildpacks) base images: `drycc/pack` (run),
 `drycc/pack:*-build` (build) and `drycc/buildpacks` (builder), consumed via
 `pack build myapp --builder drycc/buildpacks:<codename>`.
@@ -31,8 +38,6 @@ never in the detect scripts:
   every default exists on `download.drycc.cc` for that codename
   (network-bound; manual or scheduled). The OS flavour is read from the base
   image's own `/etc/os-release`.
-- `CODENAME` and `DEV_REGISTRY` are injected by Woodpecker and are required
-  (no defaults): pass them explicitly for local `make test-e2e*` runs.
 - e2e sample apps carry no version files, so `make test-e2e*` exercises the
   same defaults.
 
@@ -48,11 +53,10 @@ never in the detect scripts:
 - A new buildpack needs detect + build unit tests and a minimal sample app
   under `_tests/apps/<lang>/` so `make test-e2e-extended` covers it.
 - Work is complete when `make test` passes and the affected languages pass
-  `make test-e2e-extended` / `E2E_ONLY=<lang> make test-e2e`. Some runtime
+  `make test-e2e-extended` / `E2E_ONLY=<lang> make test-e2e`. Runtime
   tarballs are published per codename on `download.drycc.cc`; when the local
-  environment lacks one (e.g. php needs an nginx package that is currently
-  unpublished), verify the other languages and record the gap — do not
-  paper over it by skipping silently.
+  environment lacks one, verify the other languages and report the gap
+  (Verification Honesty in `../workflow/AGENTS.md`).
 - Some unit tests mutate global state and need root: `generate-layers` tests
   write `/opt/drycc` and `/etc/ld.so.conf.d`, java tests use `/tmp/source`
   and `~/.m2`. Run them in the test container (`make test-unit`); do not run
